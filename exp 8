@@ -1,0 +1,168 @@
+UserRegistrationApp/
+│
+├── src/
+│   └── com/example/
+│       ├── model/User.java
+│       ├── dao/DatabaseConnection.java
+│       └── servlet/RegisterServlet.java
+│
+├── WebContent/
+│   ├── index.jsp
+│   ├── success.jsp
+│   ├── error.jsp
+│   └── WEB-INF/
+│       └── web.xml
+│
+└── README.md
+package com.example.model;
+
+public class User {
+    private String name;
+    private String email;
+    private int age;
+
+    public User(String name, String email, int age) {
+        this.name = name;
+        this.email = email;
+        this.age = age;
+    }
+
+    public String getName() { return name; }
+    public String getEmail() { return email; }
+    public int getAge() { return age; }
+}
+package com.example.dao;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+
+public class DatabaseConnection {
+    private static final String URL = "jdbc:mysql://localhost:3306/studentdb";
+    private static final String USER = "root";
+    private static final String PASSWORD = "yourpassword"; // change this
+
+    public static Connection getConnection() throws SQLException {
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            e.printStackTrace();
+        }
+        return DriverManager.getConnection(URL, USER, PASSWORD);
+    }
+}
+package com.example.servlet;
+
+import com.example.model.User;
+import com.example.dao.DatabaseConnection;
+
+import javax.servlet.*;
+import javax.servlet.http.*;
+import java.io.*;
+import java.sql.*;
+
+public class RegisterServlet extends HttpServlet {
+
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        String name = request.getParameter("name");
+        String email = request.getParameter("email");
+        int age = Integer.parseInt(request.getParameter("age"));
+
+        User user = new User(name, email, age);
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            String sql = "INSERT INTO users (name, email, age) VALUES (?, ?, ?)";
+            PreparedStatement ps = conn.prepareStatement(sql);
+            ps.setString(1, user.getName());
+            ps.setString(2, user.getEmail());
+            ps.setInt(3, user.getAge());
+
+            int rows = ps.executeUpdate();
+            if (rows > 0) {
+                request.setAttribute("user", user);
+                RequestDispatcher rd = request.getRequestDispatcher("success.jsp");
+                rd.forward(request, response);
+            } else {
+                response.sendRedirect("error.jsp");
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            response.sendRedirect("error.jsp");
+        }
+    }
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>User Registration</title>
+</head>
+<body>
+    <h2>Register New User</h2>
+    <form action="RegisterServlet" method="post">
+        <label>Name:</label>
+        <input type="text" name="name" required><br><br>
+
+        <label>Email:</label>
+        <input type="email" name="email" required><br><br>
+
+        <label>Age:</label>
+        <input type="number" name="age" min="1" required><br><br>
+
+        <input type="submit" value="Register">
+    </form>
+</body>
+</html>
+<%@ page import="com.example.model.User" %>
+<%
+    User user = (User) request.getAttribute("user");
+%>
+<!DOCTYPE html>
+<html>
+<head><title>Registration Success</title></head>
+<body>
+    <h2>✅ Registration Successful!</h2>
+    <p>Name: <%= user.getName() %></p>
+    <p>Email: <%= user.getEmail() %></p>
+    <p>Age: <%= user.getAge() %></p>
+    <a href="index.jsp">Go Back</a>
+</body>
+</html>
+<!DOCTYPE html>
+<html>
+<head><title>Error</title></head>
+<body>
+    <h2>❌ Registration Failed!</h2>
+    <p>There was an error while processing your registration.</p>
+    <a href="index.jsp">Try Again</a>
+</body>
+</html>
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee
+         https://jakarta.ee/xml/ns/jakartaee/web-app_5_0.xsd"
+         version="5.0">
+
+    <servlet>
+        <servlet-name>RegisterServlet</servlet-name>
+        <servlet-class>com.example.servlet.RegisterServlet</servlet-class>
+    </servlet>
+
+    <servlet-mapping>
+        <servlet-name>RegisterServlet</servlet-name>
+        <url-pattern>/RegisterServlet</url-pattern>
+    </servlet-mapping>
+
+</web-app>
+CREATE DATABASE studentdb;
+
+USE studentdb;
+
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100),
+    email VARCHAR(100),
+    age INT
+);
